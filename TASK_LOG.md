@@ -1209,7 +1209,7 @@ When a Price vs Margin row is clicked, keep that row highlighted ("focused") in 
 
 ## Final Status
 Completed
-S
+
 # Task #024 — Calculator: Outputs, Min. Margin and Constant blocks (new workbook layout)
 
 Date: 2026-11-26
@@ -1615,4 +1615,98 @@ Remove the read-only "Min. Margin % per Order" / "Min. Margin Amount (AED)" bloc
 - Not committed or pushed.
 
 ## Final Status
-CompletedS
+Completed
+
+# Task #034 — Fix the Vercel build broken by the main ⇄ development merge
+
+Date: 2026-11-26
+Status: In Progress
+
+## Requirement
+The Vercel build fails with `Expected ',', got 'ident'` at `app/(app)/calculator/page.tsx:15` (`sellingPriceSummary,S`). Fix it.
+
+## Planned Changes
+- Restore `app/(app)/calculator/page.tsx` and `TASK_LOG.md` to their content at 8b28e9b (calc), on top of current main.
+
+## Files Affected
+- app/(app)/calculator/page.tsx
+- TASK_LOG.md
+
+## Implementation
+- Root cause: merge commit 6c541e0 ("Merge branch 'main' into development", made on GitHub) left conflict debris behind.
+  - `page.tsx`: a stray `S` after `sellingPriceSummary,`, a duplicated old table header (`<h2>` using the removed `vatLabel`, plus the old thead/tbody), half of the old `<tr className=…>` pasted after the new cells, and a second, older `ChannelCells` header spliced into the new one. Removing the `S` alone would not compile.
+  - `TASK_LOG.md`: stray `S` characters (`S` after #023, `CompletedS` on #033) and a trailing space.
+- Fix: fast-forwarded `calc` to `origin/main` (1fdc754; calc 8b28e9b was its ancestor), then restored both files from 8b28e9b with `git checkout 8b28e9b -- …`. Afterwards the working tree was identical to 8b28e9b, and these are the only two files where main differed from calc. The later main commit 1fdc754 only added a trailing space, so nothing intended is lost.
+
+## Testing
+- `npm run build` (webpack, as on Vercel): compiled successfully, and every route was generated, including `/calculator`.
+
+## Issues / Notes
+- The live deploy is fixed only once this reaches `main` (PR calc → development → main).
+- When resolving merge conflicts in the GitHub editor, check that no stray characters or both sides of a hunk are left behind.
+
+## Final Status
+Completed
+
+---
+
+# Task #035 — Tyres Guide: stop truncating front/rear size to the first value
+
+Date: 2026-12-03
+Status: Completed
+
+## Requirement
+In the Tyres Guide default view the Front/Rear cells showed only the first size (`splitSizeValues(v.front_size)[0]`), although `kleverVehicleSearch` returns every size comma-joined (BMW 1 Series: 25 front / 26 rear). The lead asked to remove the `[0]`.
+
+## Planned Changes
+- In the default branch of the row in `components/TyresGuideModal.tsx`, drop the `[0]` index. `splitSizeValues` returns `string[]` and `displayFront`/`displayRear` are strings, so the array is joined with ", " to keep the types valid.
+
+## Files Affected
+- `components/TyresGuideModal.tsx`
+- `TASK_LOG.md`
+
+## Implementation
+- `TyresGuideModal.tsx` (default branch, ~line 2228): `splitSizeValues(v.front_size)[0] || ""` → `splitSizeValues(v.front_size).join(", ")`, same for rear. All sizes now appear in the one Front / Rear chip, comma-separated. No other code touched.
+
+## Testing
+- `npx tsc --noEmit`: no errors. `npx eslint components/TyresGuideModal.tsx`: 0 errors, 1 pre-existing warning (`findMatchingSize` unused).
+- NOT done: no live browser check.
+
+## Issues / Notes
+- The cell is still ONE row per vehicle: this shows all sizes as one comma-separated chip. It does not pair a front with a rear size — the catalogue returns two independent lists. Pairing needs `kleverVehicleModifications` (not part of this task).
+
+## Final Status
+Completed (code); browser check pending
+
+---
+
+# Task #036 — Tyres Guide: header search narrows the size-search result
+
+Date: 2026-12-03
+Status: Completed
+
+## Requirement
+With a size set in the left search (Front/Rear tag) or a fitment chip selected, typing in the top header search (e.g. "mini") was ignored: `tableVehicles` returned at the size/chip step and never reached the `headerQuery` filter. The lead wants both filters to apply together.
+
+## Planned Changes
+- In `tableVehicles` (`components/TyresGuideModal.tsx`), take the size/chip result as the base list and apply the existing header make/model/size match on top of it.
+- Keep the header match inline, run after the base list, so the header-only and combined paths share the same code (a separate function turned out to be unnecessary).
+- When a header query is present and the size result is empty, show no rows (instead of falling back to the whole catalogue). Size-only behaviour (header empty) is unchanged.
+
+## Files Affected
+- `components/TyresGuideModal.tsx`
+- `TASK_LOG.md`
+
+## Implementation
+- `tableVehicles` (`TyresGuideModal.tsx`, ~line 1180) now builds a base list (selected chip's vehicles, else the size-search result, else all vehicles) and then, if the header box has text, filters that base with the existing make / model / combined "make model" / size matching. The header-match code is the same code, moved from the header-only branch to run after the base list, so header-only search behaves as before.
+- Empty size result: with header text it stays empty ("No vehicle fitments found"); with no header text it still falls back to the whole catalogue, as before.
+
+## Testing
+- `npx tsc --noEmit`: no errors. `npx eslint components/TyresGuideModal.tsx`: 0 errors, 1 pre-existing warning (`findMatchingSize` unused).
+- NOT done: no live browser check of size + header (e.g. size set, then "mini").
+
+## Issues / Notes
+- Only list-building logic changes; no API, query, type or other-page changes.
+
+## Final Status
+Completed (code); browser check pending

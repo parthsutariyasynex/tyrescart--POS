@@ -1178,49 +1178,55 @@ export default function TyresGuideModal({
   const matchingVehicles = selectedFitment?.vehicles ?? filteredVehicles;
 
   const tableVehicles = useMemo<KleverVehicleCatalogueItem[]>(() => {
-    const fallback = vehicles;
+    const hq = headerQuery.trim();
 
+    /* Base list: a selected chip wins, then the left-side size search, else
+       the whole catalogue. When the header box is empty a size search with no
+       match still falls back to the catalogue, as before; when the header has
+       text, an empty size result stays empty ("size AND header"), otherwise
+       typing "mini" would list Mini models that do not use the size. */
+    let base: KleverVehicleCatalogueItem[];
     if (selectedFitmentKey && selectedFitment) {
-      return selectedFitment.vehicles;
+      base = selectedFitment.vehicles;
+    } else if (frontTag || rearTag) {
+      base =
+        filteredVehicles.length > 0 || hq ? filteredVehicles : vehicles;
+    } else {
+      base = vehicles;
     }
 
-    if (frontTag || rearTag) {
-      return filteredVehicles.length > 0 ? filteredVehicles : fallback;
-    }
+    if (!hq) return base;
 
-    /* headerQuery filters the right-panel table by make / model / size. */
-    if (headerQuery.trim()) {
-      const q = headerQuery.trim().toLowerCase();
-      const qDigitsRaw = normalizeTyreSize(q);
-      const qDigits = qDigitsRaw.length >= 3 ? qDigitsRaw : "";
-      // A query that names both the make and the model ("Mercedes S",
-      // "Toyota Camry", "BMW M2", "Land Rover Defender") is never a
-      // substring of EITHER field alone, so `q` as a whole cannot match
-      // there — split it on whitespace once so a multi-word query can be
-      // satisfied by tokens spread across the two fields.
-      const qWords = q.split(/\s+/).filter(Boolean);
-      return fallback.filter((v) => {
-        const make = (v.make_name || "").toLowerCase();
-        const model = (v.model_name || "").toLowerCase();
-        if (
-          make.includes(q) ||
-          model.includes(q) ||
-          sizeFieldMatches(v.front_size, qDigits, q, v.front_size_flat) ||
-          sizeFieldMatches(v.rear_size, qDigits, q, v.rear_size_flat)
-        ) {
-          return true;
-        }
-        // Combined Make + Model match: every word has to appear somewhere
-        // across the two fields together, not necessarily in the same one —
-        // "Mercedes" in make_name and "S" in model_name both count.
-        if (qWords.length > 1) {
-          const combined = `${make} ${model}`;
-          return qWords.every((word) => combined.includes(word));
-        }
-        return false;
-      });
-    }
-    return fallback;
+    /* headerQuery narrows the base list by make / model / size. */
+    const q = hq.toLowerCase();
+    const qDigitsRaw = normalizeTyreSize(q);
+    const qDigits = qDigitsRaw.length >= 3 ? qDigitsRaw : "";
+    // A query that names both the make and the model ("Mercedes S",
+    // "Toyota Camry", "BMW M2", "Land Rover Defender") is never a
+    // substring of EITHER field alone, so `q` as a whole cannot match
+    // there — split it on whitespace once so a multi-word query can be
+    // satisfied by tokens spread across the two fields.
+    const qWords = q.split(/\s+/).filter(Boolean);
+    return base.filter((v) => {
+      const make = (v.make_name || "").toLowerCase();
+      const model = (v.model_name || "").toLowerCase();
+      if (
+        make.includes(q) ||
+        model.includes(q) ||
+        sizeFieldMatches(v.front_size, qDigits, q, v.front_size_flat) ||
+        sizeFieldMatches(v.rear_size, qDigits, q, v.rear_size_flat)
+      ) {
+        return true;
+      }
+      // Combined Make + Model match: every word has to appear somewhere
+      // across the two fields together, not necessarily in the same one —
+      // "Mercedes" in make_name and "S" in model_name both count.
+      if (qWords.length > 1) {
+        const combined = `${make} ${model}`;
+        return qWords.every((word) => combined.includes(word));
+      }
+      return false;
+    });
   }, [
     filteredVehicles,
     vehicles,
@@ -2227,11 +2233,11 @@ export default function TyresGuideModal({
                             //    size from each (possibly comma-joined) field.
                             if (!displayFront) {
                               displayFront =
-                                splitSizeValues(v.front_size)[0] || "";
+                                splitSizeValues(v.front_size).join(", ");
                             }
                             if (!displayRear) {
                               displayRear =
-                                splitSizeValues(v.rear_size)[0] || "";
+                                splitSizeValues(v.rear_size).join(", ");
                             }
 
                             return (
